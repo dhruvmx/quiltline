@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiltline | Offcut workshop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f4eb;color:#202946;font:17px/1.45 "Segoe UI",sans-serif}main{width:min(1120px,94%);margin:auto;padding:24px 0}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-size:28px;font-weight:800}button,input{font:inherit;color:inherit;border:1px solid #a9acb4;background:white;padding:8px 13px;border-radius:8px}button{cursor:pointer;font-weight:600;font-size:16px}button:last-child{background:#202946;color:white}button:hover{background:#f5be44;color:#202946}input{width:82px}input[type=checkbox]{width:20px;height:20px;accent-color:#21493d}h1{font: bold clamp(30px,4vw,53px)/1.08 Georgia;margin:16px 0}h2{margin:0;font-size:22px}p{margin:9px 0}article{background:#183f38;color:white;display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;margin:22px 0;padding:28px;border-radius:20px}svg{width:100%;display:block}article strong{color:#ffdc77}section{display:grid;grid-template-columns:1fr 1fr;gap:24px}aside{padding:20px;background:white;border-radius:14px}small{display:block;color:#50586d;font-size:15px;margin:8px 0}.room{border-top:1px dashed #c1c1b6;padding:12px 0}.room b{flex:1}label{display:flex;align-items:center;gap:6px}#results .room{padding:15px 0}progress{width:100%;height:13px;accent-color:#187a65}output{font-weight:bold}summary{cursor:pointer;font-weight:600}details{margin:16px 0}#results b{font-size:18px}input:invalid{outline:2px solid #c63a20}
+@media(max-width:800px){article,section{grid-template-columns:1fr}article{padding:20px}aside{padding:14px}input{width:68px;padding:7px}.room{gap:8px}.room b{min-width:100%}article svg{max-width:360px;margin:auto}}
+@media print{nav,details{display:none}article{color:#202946;background:white}article strong{color:inherit}section{grid-template-columns:1fr 1fr}}
+</style>
+<main><header><div>◩ Quiltline</div><nav><button onclick="resetDemo()">Reset example</button><button onclick="window.print()">Print packing list</button></nav></header>
+<article><div><strong>Offcut workshop</strong><h1 id="hero"></h1><p id="message" aria-live="polite"></p></div><div id="quilt"></div></article>
+<section><aside><h2>What can we cut?</h2><small>Stack equal rectangular scraps. Measure after trimming frayed edges. Use one fabric type per run.</small>
+<div class="row"><label>Width (cm)<input id="wide" type="number" min="1" max="500" value="48"></label><label>Length (cm)<input id="long" type="number" min="1" max="500" value="36"></label></div>
+<div class="row" style="margin:12px 0"><label>Scraps<input id="qty" type="number" min="1" max="100" value="3"></label><label>Tile (cm)<input id="edge" type="number" min="1" max="100" value="10"></label></div>
+<small id="cuts"></small><h2>Workshop requests</h2><small>Tick active groups. Count tiles already on hand.</small><div id="rooms"></div></aside>
+<aside><h2>Pack these bundles</h2><small>First serve the group with the lowest fraction of its request filled. Ties favour the larger percentage gain.</small><div id="results"></div><p id="left"></p></aside></section>
+<details><summary>How to check a real batch</summary><p>Example data is fictional. Cut size includes seam allowance. Tiles use a straight grid, ignoring blade width, grain and defects. Check suitability before cutting. The diagram previews one scrap, up to 12 × 8 tiles. Area is material allocated, not verified waste prevented. Weigh discarded scraps before and after a trial and track unused tiles separately. This page stores no data.</p></details></main>
+<script src="allocate.js"></script><script>
+const el=id=>document.getElementById(id),names=['Repair club','Patchwork','Art lab']
+function resetDemo(){
+ ;['wide','long','qty','edge'].forEach(id=>el(id).value=el(id).defaultValue)
+ el('rooms').innerHTML=names.map((n,i)=>'<div class="room row"><b><label><input type="checkbox" checked>'+n+'</label></b><label>Need<input aria-label="'+n+' request" type="number" min="0" max="999" value="'+[28,18,14][i]+'"></label><label>Have<input aria-label="'+n+' stock" type="number" min="0" max="999" value="'+[2,6,0][i]+'"></label></div>').join('')
+ draw()
+}
+function draw(){
+ let [w,h,q,d]=['wide','long','qty','edge'].map(id=>+el(id).value)
+ if([...document.querySelectorAll('input[type=number]')].some(x=>!x.value||!x.validity.valid)){
+ el('hero').textContent='Check the measurements';for(let id of ['message','cuts','quilt','results','left'])el(id).innerHTML='';return}
+ const rows=[...el('rooms').children].map(r=>{let [on,a,b]=r.querySelectorAll('input');return [+a.value,+b.value,on.checked]})
+ const x=Math.floor(w/d),y=Math.floor(h/d),stock=x*y*q,g=plan(rows,stock),used=g.reduce((a,b)=>a+b,0)
+ const need=rows.reduce((a,[t,h,o])=>a+(o?Math.max(0,t-h):0),0)
+ el('hero').textContent=used+' tiles to pack'
+ el('message').textContent=(need-used?need-used+' still needed. ':'All active requests met. ')+(used*d*d/10000).toFixed(2)+' m² of fabric assigned.'
+ el('cuts').textContent=x+' across × '+y+' down × '+q+' scraps = '+stock+' tiles. '+(100*x*y*d*d/w/h).toFixed(1)+'% grid yield.'
+ el('left').textContent=stock-used+' spare tiles possible. Leave extras uncut.'
+ el('results').innerHTML=rows.map(([a,b,o],i)=>'<div class="room"><div class="row"><b>'+names[i]+'</b><output>'+(o?'Pack '+g[i]:'Paused')+'</output></div>'+(o?'<progress aria-label="'+names[i]+' fulfilment" max="'+(a||1)+'" value="'+(a?Math.min(a,b+g[i]):1)+'"></progress><small>'+b+' on hand + '+g[i]+' new · '+Math.max(0,a-b-g[i])+' short</small>':'')+'</div>').join('')
+ let art='',colors=['#ffbd51','#ff7559','#a0d6c5','#f6f0d7'],cols=Math.min(12,x),lines=Math.min(8,y)
+ for(let j=0;j<lines;j++)for(let i=0;i<cols;i++){
+ let k=(i+2*j)%4
+ art+='<g transform="translate('+i*50+' '+j*50+') rotate('+90*((i+j)%4)+' 25 25)"><rect width="49" height="49" fill="'+colors[k]+'"/><path d="M0 0H49L0 49Z" fill="'+colors[(k+1)%4]+'"/><path d="M4 4H45V45H4Z" fill="none" stroke="#183f38" stroke-dasharray="2 2"/></g>'}
+ el('quilt').innerHTML=art?'<svg height="190" aria-label="One scrap preview" viewBox="0 0 '+cols*50+' '+lines*50+'">'+art+'</svg>':'No full tile fits.'
+}
+document.addEventListener('input',draw);resetDemo()
+</script></html>
